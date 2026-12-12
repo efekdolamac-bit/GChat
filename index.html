@@ -1,0 +1,1500 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>GChat</title>
+<style>
+  :root{
+    --green:#128C7E; --green-dark:#0b6358; --bg:#f5f5f5; --card:#ffffff;
+    --text:#111; --muted:#667; --bubble-mine:#d9fdd3; --bubble-other:#ffffff;
+    --border:#e2e2e2;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#0b141a; --card:#111b21; --text:#e9edef; --muted:#8696a0;
+      --bubble-mine:#005c4b; --bubble-other:#202c33; --border:#243136; }
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
+  #app{height:100%;display:flex;flex-direction:column;max-width:560px;margin:0 auto;background:var(--card);box-shadow:0 0 24px rgba(0,0,0,.08);}
+  .hidden{display:none !important;}
+  /* Login */
+  #login{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:10px;}
+  #login .icon{font-size:64px;}
+  #login h1{margin:0;font-size:30px;}
+  #login p{color:var(--muted);margin:0 0 18px;}
+  button{font:inherit;cursor:pointer;}
+  .btn{background:var(--green);color:#fff;border:none;border-radius:24px;padding:12px 22px;font-size:15px;display:inline-flex;align-items:center;gap:8px;}
+  .btn:disabled{opacity:.6;}
+  .btn.secondary{background:transparent;color:var(--green);}
+  /* Header */
+  header{background:var(--green);color:#fff;padding:env(safe-area-inset-top,0px) 14px 0 14px;display:flex;align-items:center;gap:10px;min-height:56px;flex-shrink:0;}
+  header .title{font-size:19px;font-weight:600;flex:1;}
+  header button{background:none;border:none;color:#fff;font-size:20px;padding:8px;}
+  header .sub{font-size:12px;opacity:.85;font-weight:400;}
+  /* Chat list */
+  #chatList{flex:1;overflow-y:auto;}
+  .row{display:flex;align-items:center;gap:12px;padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--border);}
+  .row:active{background:rgba(128,128,128,.08);}
+  .avatar{width:46px;height:46px;border-radius:50%;background:#9aa;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600;flex-shrink:0;position:relative;overflow:hidden;}
+  .avatar img{width:100%;height:100%;object-fit:cover;}
+  .dot{position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;background:#2ecc71;border:2px solid var(--card);}
+  .row .info{flex:1;min-width:0;}
+  .row .name{font-weight:600;}
+  .row .sub{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .row .time{color:var(--muted);font-size:11px;}
+  #empty{padding:40px 20px;text-align:center;color:var(--muted);}
+  .fab{position:absolute;right:20px;bottom:24px;width:56px;height:56px;border-radius:50%;background:var(--green);color:#fff;border:none;font-size:24px;box-shadow:0 3px 10px rgba(0,0,0,.3);}
+  /* Chat screen */
+  #chatScreen{flex:1;display:flex;flex-direction:column;min-height:0;}
+  #messages{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column-reverse;gap:4px;background:var(--bg);}
+  .bubble{max-width:75%;padding:7px 9px 5px;border-radius:12px;font-size:14.5px;line-height:1.3;word-wrap:break-word;}
+  .bubble.mine{align-self:flex-end;background:var(--bubble-mine);}
+  .bubble.other{align-self:flex-start;background:var(--bubble-other);}
+  .bubble.media{padding:4px;}
+  .bubble.media img{display:block;max-width:220px;max-height:280px;border-radius:9px;object-fit:cover;}
+  .bubble.sticker{background:none !important;padding:0;font-size:56px;line-height:1;}
+  .meta{font-size:10px;color:var(--muted);text-align:right;margin-top:2px;display:flex;gap:3px;justify-content:flex-end;align-items:center;}
+  .bubble.media .meta, .bubble.sticker .meta{margin-top:3px;padding:0 2px;}
+  #inputBar{display:flex;align-items:center;gap:4px;padding:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border);flex-shrink:0;position:relative;}
+  #inputBar input{flex:1;border:1px solid var(--border);border-radius:22px;padding:10px 16px;font-size:15px;background:var(--bg);color:var(--text);outline:none;min-width:0;}
+  #inputBar .icon-btn{width:40px;height:40px;flex-shrink:0;border-radius:50%;background:none;color:var(--muted);border:none;font-size:20px;display:flex;align-items:center;justify-content:center;}
+  #inputBar .icon-btn:active{background:rgba(128,128,128,.15);}
+  #sendBtn{width:44px;height:44px;flex-shrink:0;border-radius:50%;background:var(--green);color:#fff;border:none;font-size:18px;}
+  /* Emoji / sticker panel */
+  .picker{position:absolute;left:8px;right:8px;bottom:calc(100% + 6px);background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.2);padding:10px;max-height:240px;overflow-y:auto;z-index:40;}
+  .picker-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;}
+  .picker-grid button{background:none;border:none;font-size:24px;padding:6px 0;border-radius:8px;}
+  .picker-grid button:active{background:rgba(128,128,128,.15);}
+  .picker.stickers .picker-grid{grid-template-columns:repeat(5,1fr);}
+  .picker.stickers .picker-grid button{font-size:38px;padding:8px 0;}
+  /* Dialog */
+  #dialogOverlay{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50;}
+  #dialog{background:var(--card);color:var(--text);border-radius:12px;padding:20px;width:100%;max-width:340px;}
+  #dialog h3{margin:0 0 12px;}
+  #dialog input{width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font-size:15px;margin-bottom:14px;}
+  #dialog .actions{display:flex;justify-content:flex-end;gap:10px;}
+  #toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#323232;color:#fff;padding:10px 18px;border-radius:8px;font-size:14px;z-index:60;max-width:80%;text-align:center;}
+  /* Calls */
+  .call-overlay{position:fixed;inset:0;background:#111b21;color:#fff;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:40px 20px calc(30px + env(safe-area-inset-bottom,0px));}
+  .call-overlay video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#111b21;}
+  #remoteVideo{z-index:1;}
+  #localVideo.local-video{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));right:16px;width:96px;height:132px;border-radius:10px;object-fit:cover;z-index:2;box-shadow:0 2px 10px rgba(0,0,0,.4);inset:auto;}
+  .call-avatar-wrap{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:40px;}
+  .call-avatar-wrap .avatar{background:#334;font-size:36px;}
+  .call-peer-name{font-size:22px;font-weight:600;}
+  .call-status-label{color:#aab;font-size:14px;}
+  .call-controls{position:relative;z-index:2;display:flex;gap:22px;align-items:center;}
+  .call-ctrl{width:58px;height:58px;border-radius:50%;background:rgba(255,255,255,.15);color:#fff;border:none;font-size:24px;}
+  .call-ctrl.end{background:#e53935;}
+  .call-ctrl.accept{background:#2ecc71;}
+  #ringHint,#notifHint{background:rgba(255,193,7,.2);color:var(--text);font-size:13px;padding:8px 14px;text-align:center;flex-shrink:0;border-bottom:1px solid var(--border);}
+  /* Grup araması */
+  #groupTiles,#groupBar{display:none;}
+  .call-overlay.group-mode .call-avatar-wrap{display:none;}
+  .call-overlay.group-mode .call-controls{margin-top:auto;}
+  .call-overlay.group-mode #groupTiles{display:grid;position:absolute;inset:0;z-index:1;gap:6px;padding:calc(64px + env(safe-area-inset-top,0px)) 8px calc(110px + env(safe-area-inset-bottom,0px));grid-template-columns:repeat(auto-fit,minmax(150px,1fr));grid-auto-rows:1fr;}
+  .call-overlay.group-mode #groupBar{display:block;position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:16px;z-index:3;}
+  #groupBarName{font-size:17px;font-weight:600;}
+  #groupBarInfo{font-size:13px;color:#aab;}
+  .gtile{position:relative;background:#1f2c34;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:0;}
+  .gtile .avatar{width:64px;height:64px;font-size:26px;background:#334;}
+  .gtile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:transparent;}
+  .gtile .gname{position:absolute;left:8px;bottom:6px;z-index:2;font-size:13px;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:10px;}
+  /* Gruplar */
+  .avatar.group{background:var(--green);font-size:22px;}
+  #peerStatus{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .bubble .sender{font-size:12px;font-weight:600;color:var(--green);margin-bottom:2px;padding:0 2px;}
+  #groupOverlay{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50;}
+  #groupDialog{background:var(--card);color:var(--text);border-radius:12px;padding:20px;width:100%;max-width:340px;max-height:90vh;overflow-y:auto;}
+  #groupDialog h3{margin:0 0 12px;}
+  #groupDialog input{width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font-size:15px;margin-bottom:10px;}
+  #groupDialog .actions{display:flex;justify-content:flex-end;gap:10px;margin-top:6px;}
+  #groupUserList{max-height:38vh;overflow-y:auto;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;}
+  .pick{display:flex;align-items:center;gap:10px;padding:8px 10px;cursor:pointer;border-bottom:1px solid var(--border);}
+  .pick:last-child{border-bottom:none;}
+  .pick:active{background:rgba(128,128,128,.08);}
+  .pick .avatar{width:36px;height:36px;font-size:14px;}
+  .pick .pinfo{flex:1;min-width:0;}
+  .pick .pname{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .pick .pmail{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  #groupDialog .pick input{width:20px;height:20px;padding:0;margin:0;flex-shrink:0;accent-color:var(--green);}
+  .pick-note{padding:14px;text-align:center;color:var(--muted);font-size:13px;}
+  #groupCount{font-size:13px;color:var(--muted);margin-bottom:6px;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div id="login">
+    <div class="icon">💬</div>
+    <h1>GChat</h1>
+    <p>Telefon numarası yok, Gmail hesabın yeter.</p>
+    <button class="btn" id="loginBtn">✉️ Gmail ile giriş yap</button>
+  </div>
+
+  <div id="home" class="hidden" style="flex:1;display:flex;flex-direction:column;min-height:0;position:relative;">
+    <header>
+      <div class="title">GChat</div>
+      <button id="newGroupBtn" title="Yeni grup">👥</button>
+      <button id="logoutBtn" title="Çıkış yap">⎋</button>
+    </header>
+    <div id="ringHint" class="hidden">🔔 Gelen aramalarda zil çalması için ekrana bir kez dokun</div>
+    <div id="notifHint" class="hidden"></div>
+    <div id="chatList"></div>
+    <div id="empty" class="hidden">Henüz sohbet yok. Sağ alttaki butonla başla.</div>
+    <button class="fab" id="newChatBtn">+</button>
+  </div>
+
+  <div id="chatScreen" class="hidden">
+    <header>
+      <button id="backBtn">←</button>
+      <div class="avatar" id="peerAvatar" style="width:36px;height:36px;font-size:14px;"></div>
+      <div style="flex:1;min-width:0;">
+        <div class="title" id="peerName" style="font-size:16px;"></div>
+        <div class="sub" id="peerStatus"></div>
+      </div>
+      <button id="audioCallBtn" title="Sesli ara">🎤</button>
+      <button id="videoCallBtn" title="Görüntülü ara">📹</button>
+    </header>
+    <div id="messages"></div>
+    <div id="inputBar">
+      <div id="emojiPicker" class="picker hidden"><div class="picker-grid" id="emojiGrid"></div></div>
+      <div id="stickerPicker" class="picker stickers hidden"><div class="picker-grid" id="stickerGrid"></div></div>
+      <button class="icon-btn" id="emojiBtn" title="Emoji">🙂</button>
+      <button class="icon-btn" id="stickerBtn" title="Çıkartma">🧩</button>
+      <button class="icon-btn" id="photoBtn" title="Fotoğraf">📷</button>
+      <button class="icon-btn" id="gifMakeBtn" title="Videodan GIF oluştur">🎬</button>
+      <button class="icon-btn" id="gifBtn" title="GIF linki">GIF</button>
+      <input type="file" id="photoInput" accept="image/*" class="hidden" />
+      <input type="file" id="videoInput" accept="video/*" class="hidden" />
+      <input id="msgInput" placeholder="Mesaj yaz" autocomplete="off" />
+      <button id="sendBtn">➤</button>
+    </div>
+  </div>
+
+</div>
+
+<div id="callOverlay" class="hidden call-overlay">
+  <video id="remoteVideo" autoplay playsinline class="hidden"></video>
+  <video id="localVideo" autoplay playsinline muted class="hidden local-video"></video>
+  <div id="groupTiles"></div>
+  <div id="groupBar"><div id="groupBarName"></div><div id="groupBarInfo"></div></div>
+  <div class="call-avatar-wrap">
+    <div class="avatar" id="callAvatar" style="width:96px;height:96px;"></div>
+    <div id="callPeerName" class="call-peer-name"></div>
+    <div id="callStatusLabel" class="call-status-label"></div>
+  </div>
+  <div class="call-controls">
+    <button class="call-ctrl" id="muteBtn">🎤</button>
+    <button class="call-ctrl hidden" id="camBtn">📹</button>
+    <button class="call-ctrl end" id="hangupBtn">📞</button>
+  </div>
+</div>
+
+<div id="incomingCallOverlay" class="hidden call-overlay">
+  <div class="call-avatar-wrap">
+    <div class="avatar" id="incomingAvatar" style="width:96px;height:96px;"></div>
+    <div id="incomingName" class="call-peer-name"></div>
+    <div class="call-status-label" id="incomingTypeLabel"></div>
+  </div>
+  <div class="call-controls">
+    <button class="call-ctrl end" id="declineBtn">✕</button>
+    <button class="call-ctrl accept" id="acceptBtn">✓</button>
+  </div>
+</div>
+
+<div id="dialogOverlay" class="hidden">
+  <div id="dialog">
+    <h3>Yeni sohbet</h3>
+    <input id="emailInput" type="email" placeholder="Kişinin Gmail adresi" />
+    <div class="actions">
+      <button class="btn secondary" id="dialogCancel">Vazgeç</button>
+      <button class="btn" id="dialogOk">Sohbet başlat</button>
+    </div>
+  </div>
+</div>
+
+<div id="groupOverlay" class="hidden">
+  <div id="groupDialog">
+    <h3>Yeni grup</h3>
+    <input id="groupName" placeholder="Grup adı" maxlength="40" />
+    <input id="groupSearch" placeholder="Kişi ara" autocomplete="off" />
+    <div id="groupUserList"></div>
+    <div id="groupCount"></div>
+    <div class="actions">
+      <button class="btn secondary" id="groupCancel">Vazgeç</button>
+      <button class="btn" id="groupOk">Grubu kur</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+// ===== Firebase config =====
+const firebaseConfig = {
+  apiKey: "AIzaSyADlxn7xd6Nc7h_VWECySP_uMHu3PVmStA",
+  authDomain: "gchat-92b7c.firebaseapp.com",
+  projectId: "gchat-92b7c",
+  storageBucket: "gchat-92b7c.firebasestorage.app",
+  messagingSenderId: "1098699588924",
+  appId: "1:1098699588924:web:2861fa207c3f46b807ca39",
+};
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
+import {
+  getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js";
+import {
+  getFirestore, doc, setDoc, updateDoc, getDoc, getDocs, addDoc, collection, query,
+  where, limit, orderBy, onSnapshot, writeBatch, serverTimestamp, Timestamp, deleteDoc
+} from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
+import { GIFEncoder, quantize, applyPalette } from "https://unpkg.com/gifenc@1.0.3";
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+function toast(msg){
+  const t = document.createElement('div');
+  t.id = 'toast'; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+
+const $ = (id) => document.getElementById(id);
+const screens = { login: $('login'), home: $('home'), chat: $('chatScreen') };
+function show(name){
+  Object.values(screens).forEach(s => s.classList.add('hidden'));
+  screens[name].classList.remove('hidden');
+}
+
+function ts(v){ return v instanceof Timestamp ? v.toDate() : new Date(); }
+function hm(d){ return d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0'); }
+function chatId(a,b){ return a < b ? `${a}_${b}` : `${b}_${a}`; }
+function initials(name){ return name && name.length ? name[0].toUpperCase() : '?'; }
+
+function avatarHtml(photo, name, online){
+  const inner = photo
+    ? `<img src="${photo}" alt="">`
+    : initials(name);
+  return `${inner}${online ? '<div class="dot"></div>' : ''}`;
+}
+
+// ---------- Emoji & sticker panels ----------
+const EMOJIS = ['😀','😂','🥹','😍','😘','😎','🤔','🙄','😴','😭','😡','🥳','😇','🤗','😬','🤯',
+  '👍','👎','👏','🙏','💪','🤝','✌️','👌','🫶','❤️','🔥','✨','🎉','💯','😅','😉',
+  '😢','😱','🤤','🥶','🤒','😷','🤫','🙃','😏','🤩','🫡','😤','🥰','😆','🤣','😊'];
+const STICKERS = ['😂','❤️','🔥','👍','🎉','😍','😭','🥳','🙌','💯','😎','🤣','🥰','👏','😡','🤔','🎂','☕','🍕','🌟'];
+
+function fillGrid(gridEl, items, onPick){
+  gridEl.innerHTML = '';
+  items.forEach(ch => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = ch;
+    b.onclick = () => onPick(ch);
+    gridEl.appendChild(b);
+  });
+}
+fillGrid($('emojiGrid'), EMOJIS, (ch) => { $('msgInput').value += ch; $('msgInput').focus(); });
+fillGrid($('stickerGrid'), STICKERS, (ch) => { closePickers(); sendSticker(ch); });
+
+function closePickers(){
+  $('emojiPicker').classList.add('hidden');
+  $('stickerPicker').classList.add('hidden');
+}
+$('emojiBtn').onclick = () => {
+  const willOpen = $('emojiPicker').classList.contains('hidden');
+  closePickers();
+  if (willOpen) $('emojiPicker').classList.remove('hidden');
+};
+$('stickerBtn').onclick = () => {
+  const willOpen = $('stickerPicker').classList.contains('hidden');
+  closePickers();
+  if (willOpen) $('stickerPicker').classList.remove('hidden');
+};
+$('msgInput').addEventListener('focus', closePickers);
+
+// ---------- GIF (link) ----------
+$('gifBtn').onclick = () => {
+  const url = prompt('Bir GIF veya resim linki yapıştır (örn. Tenor/Giphy sayfasında resme sağ tık > "Resim adresini kopyala"):');
+  if (!url) return;
+  const clean = url.trim();
+  if (!/^https?:\/\//i.test(clean)) { toast('Geçerli bir link değil.'); return; }
+  sendImage(clean);
+};
+
+// ---------- Photo ----------
+$('photoBtn').onclick = () => $('photoInput').click();
+$('photoInput').onchange = async () => {
+  const file = $('photoInput').files[0];
+  $('photoInput').value = '';
+  if (!file) return;
+  if (!file.type.startsWith('image/')) { toast('Lütfen bir fotoğraf seç.'); return; }
+  toast('Fotoğraf hazırlanıyor…');
+  try{
+    if (file.type === 'image/gif') {
+      // Hazır GIF: animasyonu bozmamak için yeniden sıkıştırmadan, olduğu gibi gönder
+      const raw = await readAsDataUrl(file);
+      if (raw.length > 950000) { toast('Bu GIF çok büyük, daha küçük bir GIF dene.'); return; }
+      sendImage(raw);
+    } else {
+      const dataUrl = await compressImage(file);
+      sendImage(dataUrl);
+    }
+  }catch(e){
+    toast('Fotoğraf gönderilemedi: ' + (e.message || e));
+  }
+};
+
+function readAsDataUrl(file){
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = () => reject(new Error('dosya okunamadı'));
+    r.readAsDataURL(file);
+  });
+}
+
+// ---------- Videodan GIF oluşturma ----------
+$('gifMakeBtn').onclick = () => $('videoInput').click();
+$('videoInput').onchange = async () => {
+  const file = $('videoInput').files[0];
+  $('videoInput').value = '';
+  if (!file) return;
+  if (!file.type.startsWith('video/')) { toast('Lütfen bir video seç.'); return; }
+  toast('GIF oluşturuluyor, birkaç saniye sürebilir…');
+  try{
+    const dataUrl = await videoToGif(file);
+    sendImage(dataUrl);
+  }catch(e){
+    toast('GIF oluşturulamadı: ' + (e.message || e));
+  }
+};
+
+function uint8ToBase64(bytes){
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+async function videoToGif(file){
+  const url = URL.createObjectURL(file);
+  const video = document.createElement('video');
+  video.src = url;
+  video.muted = true;
+  video.playsInline = true;
+
+  await new Promise((resolve, reject) => {
+    video.onloadedmetadata = resolve;
+    video.onerror = () => reject(new Error('video okunamadı'));
+  });
+
+  const maxSeconds = 3;
+  const fps = 8;
+  const duration = Math.min(video.duration || maxSeconds, maxSeconds);
+  const frameCount = Math.max(2, Math.round(duration * fps));
+
+  const maxWidth = 280;
+  const scale = Math.min(1, maxWidth / video.videoWidth);
+  const width = Math.max(1, Math.round(video.videoWidth * scale));
+  const height = Math.max(1, Math.round(video.videoHeight * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width; canvas.height = height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+  const gif = GIFEncoder();
+  const delay = Math.round(1000 / fps);
+
+  for (let i = 0; i < frameCount; i++) {
+    const t = (duration * i) / frameCount;
+    await new Promise((resolve) => {
+      const onSeeked = () => { video.removeEventListener('seeked', onSeeked); resolve(); };
+      video.addEventListener('seeked', onSeeked);
+      video.currentTime = t;
+    });
+    ctx.drawImage(video, 0, 0, width, height);
+    const { data } = ctx.getImageData(0, 0, width, height);
+    const palette = quantize(data, 64);
+    const index = applyPalette(data, palette);
+    gif.writeFrame(index, width, height, { palette, delay });
+  }
+  gif.finish();
+  URL.revokeObjectURL(url);
+
+  const bytes = gif.bytes();
+  const dataUrl = 'data:image/gif;base64,' + uint8ToBase64(bytes);
+  if (dataUrl.length > 950000) {
+    throw new Error('oluşan GIF çok büyük, daha kısa bir video dene');
+  }
+  return dataUrl;
+}
+
+function compressImage(file){
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('dosya okunamadı'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('resim açılamadı'));
+      img.onload = () => {
+        const maxDim = 900;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          const scale = maxDim / Math.max(width, height);
+          width = Math.round(width * scale);
+          height = Math.round(height * scale);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width; canvas.height = height;
+        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+        let quality = 0.7;
+        let out = canvas.toDataURL('image/jpeg', quality);
+        // Firestore doküman sınırı ~1MB; pay bırakmak için küçük tutuyoruz
+        while (out.length > 700000 && quality > 0.15) {
+          quality -= 0.15;
+          out = canvas.toDataURL('image/jpeg', quality);
+        }
+        if (out.length > 900000) { reject(new Error('fotoğraf çok büyük, daha küçük bir tane dene')); return; }
+        resolve(out);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+// ---------- Auth ----------
+$('loginBtn').onclick = async () => {
+  $('loginBtn').disabled = true;
+  try{
+    const provider = new GoogleAuthProvider();
+    const res = await signInWithPopup(auth, provider);
+    const u = res.user;
+    await setDoc(doc(db, 'users', u.uid), {
+      name: u.displayName || u.email,
+      email: (u.email || '').toLowerCase(),
+      photo: u.photoURL || null,
+      online: true,
+      lastSeen: serverTimestamp(),
+    }, { merge: true });
+    requestNotificationPermission();
+  }catch(e){
+    toast('Giriş yapılamadı: ' + (e.message || e));
+  }
+  $('loginBtn').disabled = false;
+};
+
+$('logoutBtn').onclick = async () => {
+  await setOnline(false);
+  await signOut(auth);
+};
+
+async function setOnline(v){
+  if(!auth.currentUser) return;
+  await updateDoc(doc(db,'users',auth.currentUser.uid), { online: v, lastSeen: serverTimestamp() }).catch(()=>{});
+}
+document.addEventListener('visibilitychange', () => setOnline(document.visibilityState === 'visible'));
+window.addEventListener('beforeunload', () => setOnline(false));
+
+let unsubChats = null, unsubMsgs = null, unsubPeer = null;
+
+onAuthStateChanged(auth, (user) => {
+  if (unsubChats) { unsubChats(); unsubChats = null; }
+  if (unsubIncomingCalls) { unsubIncomingCalls(); unsubIncomingCalls = null; }
+  updateRingHint();
+  updateNotifHint();
+  if (!user){
+    show('login');
+    return;
+  }
+  show('home');
+  setOnline(true);
+  watchChats(user.uid);
+  startIncomingCallListener(user.uid);
+});
+
+// ---------- Bildirimler ----------
+let notifAsked = false;
+function requestNotificationPermission(){
+  if (!('Notification' in window)) return;
+  if (Notification.permission === 'default' && !notifAsked) {
+    notifAsked = true;
+    try{ Promise.resolve(Notification.requestPermission()).then(updateNotifHint).catch(()=>{}); }catch(e){}
+  }
+}
+
+// Android Chrome'da `new Notification()` çalışmaz; bildirim service worker (sw.js) ile gösterilmeli.
+// sw.js yoksa ya da desteklenmiyorsa klasik yönteme düşülür.
+let swReg = null;
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').then(r => { swReg = r; }).catch(()=>{});
+}
+async function getSwReg(){
+  if (swReg) return swReg;
+  try{ return (await navigator.serviceWorker.getRegistration()) || null; }catch(e){ return null; }
+}
+async function showSystemNotification(title, options = {}){
+  if (!('Notification' in window) || Notification.permission !== 'granted') return null;
+  try{
+    const reg = await getSwReg();
+    if (reg && reg.active && reg.showNotification) { await reg.showNotification(title, options); return null; }
+  }catch(e){ /* klasik yönteme düş */ }
+  try{
+    const n = new Notification(title, options);
+    n.onclick = () => { window.focus(); n.close(); };
+    return n;
+  }catch(e){ return null; }
+}
+
+function updateNotifHint(){
+  const el = $('notifHint');
+  let msg = '', askBtn = false;
+  if (!auth.currentUser) msg = '';
+  else if (!('Notification' in window)) msg = "📵 Bu tarayıcı bildirim göstermiyor. iPhone'da siteyi Paylaş menüsünden Ana Ekrana Ekle ile ekleyip oradan aç.";
+  else if (Notification.permission === 'default') { msg = '🔔 Mesaj bildirimleri kapalı.'; askBtn = true; }
+  else if (Notification.permission === 'denied') msg = '🔕 Bildirimler engelli. Adres çubuğundaki kilit simgesi → Bildirimler → İzin ver, sonra sayfayı yenile.';
+  el.textContent = msg;
+  if (askBtn) {
+    const b = document.createElement('button');
+    b.className = 'btn'; b.textContent = 'Aç';
+    b.style.cssText = 'padding:4px 14px;font-size:13px;margin-left:8px;';
+    b.onclick = () => { try{ Promise.resolve(Notification.requestPermission()).then(updateNotifHint).catch(()=>{}); }catch(e){} };
+    el.appendChild(b);
+  }
+  el.classList.toggle('hidden', !msg);
+}
+
+async function notifyNewMessage(otherUid, preview){
+  // Zaten o sohbeti açık şekilde görüntülüyorsa ve sayfa görünürse bildirim gösterme
+  if (currentOther === otherUid && document.visibilityState === 'visible') return;
+  try{
+    const u = (await getDoc(doc(db,'users',otherUid))).data() || {};
+    await showSystemNotification(u.name || 'GChat', { body: preview, tag: 'gchat-msg-' + otherUid, renotify: true });
+  }catch(e){ /* sessizce geç */ }
+}
+
+async function notifyGroupMessage(gid, data){
+  if (currentGroup === gid && document.visibilityState === 'visible') return;
+  try{ await showSystemNotification(data.name || 'Grup', { body: data.lastMessage || 'Yeni mesaj', tag: 'gchat-grp-' + gid, renotify: true }); }catch(e){}
+}
+
+// ---------- Home: chat list ----------
+let chatsFirstSnapshot = true;
+function watchChats(me){
+  chatsFirstSnapshot = true;
+  const qy = query(collection(db,'chats'), where('members','array-contains', me));
+  unsubChats = onSnapshot(qy, (snap) => {
+    if (!chatsFirstSnapshot) {
+      snap.docChanges().forEach(change => {
+        if (change.type === 'removed') return;
+        const data = change.doc.data();
+        if (data.lastSender && data.lastSender !== me) {
+          if (data.isGroup) { notifyGroupMessage(change.doc.id, data); return; }
+          const other = (data.members || []).find(m => m !== me);
+          if (other) notifyNewMessage(other, data.lastMessage || 'Yeni mesaj');
+        }
+      });
+    }
+    chatsFirstSnapshot = false;
+
+    const docs = snap.docs.slice().sort((a,b) => ts(b.data().updatedAt) - ts(a.data().updatedAt));
+    const list = $('chatList');
+    list.innerHTML = '';
+    $('empty').classList.toggle('hidden', docs.length !== 0);
+    docs.forEach(d => {
+      const data = d.data();
+      const isGroup = data.isGroup === true;
+      const other = isGroup ? null : (data.members || []).find(m => m !== me);
+      if (!isGroup && !other) return;
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.innerHTML = `
+        <div class="avatar" data-av></div>
+        <div class="info">
+          <div class="name" data-name>…</div>
+          <div class="sub" data-sub></div>
+        </div>
+        <div class="time">${data.updatedAt ? hm(ts(data.updatedAt)) : ''}</div>
+      `;
+      row.querySelector('[data-sub]').textContent = data.lastMessage || '';
+      list.appendChild(row);
+      if (isGroup) {
+        row.onclick = () => openGroup(d.id);
+        row.querySelector('[data-name]').textContent = data.name || 'Grup';
+        const av = row.querySelector('[data-av]'); av.classList.add('group'); av.textContent = '👥';
+        return;
+      }
+      row.onclick = () => openChat(other);
+      onSnapshot(doc(db,'users',other), (us) => {
+        const u = us.data() || {};
+        row.querySelector('[data-name]').textContent = u.name || '...';
+        row.querySelector('[data-av]').innerHTML = avatarHtml(u.photo, u.name, u.online === true);
+      });
+    });
+  });
+}
+
+$('newChatBtn').onclick = () => {
+  $('emailInput').value = '';
+  $('dialogOverlay').classList.remove('hidden');
+  $('emailInput').focus();
+};
+$('dialogCancel').onclick = () => $('dialogOverlay').classList.add('hidden');
+$('dialogOk').onclick = async () => {
+  const email = $('emailInput').value.trim().toLowerCase();
+  $('dialogOverlay').classList.add('hidden');
+  if (!email) return;
+  const qy = query(collection(db,'users'), where('email','==', email), limit(1));
+  const snap = await getDocs(qy);
+  if (snap.empty){
+    toast('Bu adresle GChat kullanan biri yok. Önce o kişinin giriş yapması gerekiyor.');
+    return;
+  }
+  openChat(snap.docs[0].id);
+};
+
+// ---------- Chat screen ----------
+let currentOther = null, currentGroup = null;
+
+async function openChat(other){
+  currentOther = other; currentGroup = null;
+  $('audioCallBtn').classList.remove('hidden'); $('videoCallBtn').classList.remove('hidden');
+  show('chat');
+  closePickers();
+  $('messages').innerHTML = '';
+
+  if (unsubPeer) unsubPeer();
+  unsubPeer = onSnapshot(doc(db,'users',other), (s) => {
+    const u = s.data() || {};
+    $('peerAvatar').innerHTML = avatarHtml(u.photo, u.name, false);
+    $('peerName').textContent = u.name || '';
+    $('peerStatus').textContent = u.online === true
+      ? 'çevrimiçi'
+      : (u.lastSeen ? 'son görülme ' + hm(ts(u.lastSeen)) : '');
+  });
+
+  const me = auth.currentUser.uid;
+  const cid = chatId(me, other);
+  if (unsubMsgs) unsubMsgs();
+  const qy = query(collection(db,'chats',cid,'messages'), orderBy('at','desc'), limit(200));
+  unsubMsgs = onSnapshot(qy, (snap) => {
+    renderMessages(snap, me, false);
+    markSeen(cid, other, me);
+  });
+}
+
+function renderMessages(snap, me, isGroup){
+  $('messages').innerHTML = '';
+  snap.docs.forEach(d => {
+    const m = d.data();
+    const mine = m.from === me;
+    const b = document.createElement('div');
+    let cls = 'bubble ' + (mine ? 'mine' : 'other');
+    if (m.image) cls += ' media';
+    if (m.sticker) cls += ' sticker';
+    b.className = cls;
+
+    if (isGroup && !mine) {
+      const who = document.createElement('div');
+      who.className = 'sender';
+      who.textContent = m.fromName || 'Üye';
+      b.appendChild(who);
+    }
+    if (m.sticker) {
+      const span = document.createElement('div');
+      span.textContent = m.sticker;
+      b.appendChild(span);
+    } else if (m.image) {
+      const img = document.createElement('img');
+      img.src = m.image;
+      img.alt = 'fotoğraf';
+      b.appendChild(img);
+    } else {
+      const text = document.createElement('div');
+      text.textContent = m.text || '';
+      b.appendChild(text);
+    }
+
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent = m.at ? hm(ts(m.at)) : '';
+    if (mine && !isGroup) meta.textContent += m.seen ? ' ✓✓' : ' ✓';
+    b.appendChild(meta);
+    $('messages').appendChild(b);
+  });
+}
+
+async function openGroup(gid){
+  currentOther = null; currentGroup = gid;
+  show('chat');
+  closePickers();
+  $('messages').innerHTML = '';
+
+  if (unsubPeer) unsubPeer();
+  unsubPeer = onSnapshot(doc(db,'chats',gid), (s) => {
+    const g = s.data() || {};
+    $('peerAvatar').textContent = '👥';
+    $('peerName').textContent = g.name || 'Grup';
+    $('peerStatus').textContent = Object.values(g.memberNames || {}).join(', ') || ((g.members || []).length + ' üye');
+  });
+
+  const me = auth.currentUser.uid;
+  if (unsubMsgs) unsubMsgs();
+  const qy = query(collection(db,'chats',gid,'messages'), orderBy('at','desc'), limit(200));
+  unsubMsgs = onSnapshot(qy, (snap) => renderMessages(snap, me, true));
+}
+
+// ---------- Yeni grup ----------
+let allUsers = [];                 // [{uid, name, email, photo}] — kayıtlı (giriş yapmış) kullanıcılar
+const pickedUids = new Set();
+
+function pickNote(text){
+  const e = document.createElement('div');
+  e.className = 'pick-note';
+  e.textContent = text;
+  return e;
+}
+function updateGroupCount(){ $('groupCount').textContent = pickedUids.size + ' kişi seçildi'; }
+
+function renderUserPicker(){
+  const q = $('groupSearch').value.trim().toLocaleLowerCase('tr');
+  const box = $('groupUserList');
+  box.innerHTML = '';
+  const list = allUsers.filter(u => !q || u.name.toLocaleLowerCase('tr').includes(q) || u.email.includes(q));
+  if (!list.length) box.appendChild(pickNote(allUsers.length ? 'Kimse bulunamadı.' : 'Henüz başka kayıtlı kullanıcı yok.'));
+  list.forEach(u => {
+    const row = document.createElement('label');
+    row.className = 'pick';
+    const av = document.createElement('div');
+    av.className = 'avatar';
+    av.innerHTML = avatarHtml(u.photo, u.name, false);
+    const info = document.createElement('div');
+    info.className = 'pinfo';
+    const n = document.createElement('div'); n.className = 'pname'; n.textContent = u.name;
+    const m = document.createElement('div'); m.className = 'pmail'; m.textContent = u.email;
+    info.append(n, m);
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = pickedUids.has(u.uid);
+    cb.onchange = () => { if (cb.checked) pickedUids.add(u.uid); else pickedUids.delete(u.uid); updateGroupCount(); };
+    row.append(av, info, cb);
+    box.appendChild(row);
+  });
+  updateGroupCount();
+}
+
+$('newGroupBtn').onclick = async () => {
+  pickedUids.clear();
+  $('groupName').value = ''; $('groupSearch').value = '';
+  $('groupUserList').innerHTML = '';
+  $('groupUserList').appendChild(pickNote('Kişiler yükleniyor…'));
+  updateGroupCount();
+  $('groupOverlay').classList.remove('hidden');
+  $('groupName').focus();
+  try{
+    const snap = await getDocs(query(collection(db,'users'), limit(300)));
+    const myUid = auth.currentUser.uid;
+    allUsers = snap.docs
+      .filter(d => d.id !== myUid)
+      .map(d => { const u = d.data(); return { uid: d.id, name: u.name || u.email || 'Kullanıcı', email: (u.email || '').toLowerCase(), photo: u.photo || null }; })
+      .sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+    renderUserPicker();
+  }catch(e){
+    $('groupUserList').innerHTML = '';
+    $('groupUserList').appendChild(pickNote('Kişiler yüklenemedi.'));
+    toast('Kişiler yüklenemedi: ' + (e.message || e));
+  }
+};
+$('groupSearch').addEventListener('input', renderUserPicker);
+$('groupCancel').onclick = () => $('groupOverlay').classList.add('hidden');
+
+$('groupOk').onclick = async () => {
+  const name = $('groupName').value.trim();
+  if (!name) { toast('Grup adı yaz.'); return; }
+  const picked = allUsers.filter(u => pickedUids.has(u.uid));
+  if (picked.length < 2) { toast('Grup için en az 2 kişi seç.'); return; }
+  const me = auth.currentUser;
+  const myName = me.displayName || me.email;
+  const memberNames = { [me.uid]: myName };
+  picked.forEach(u => { memberNames[u.uid] = u.name; });
+  try{
+    const ref = doc(collection(db,'chats'));
+    await setDoc(ref, {
+      isGroup: true, name, createdBy: me.uid,
+      members: [me.uid, ...picked.map(u => u.uid)], memberNames,
+      lastMessage: myName + ' grubu kurdu', lastSender: me.uid, updatedAt: serverTimestamp(),
+    });
+    $('groupOverlay').classList.add('hidden');
+    openGroup(ref.id);
+  }catch(e){
+    toast('Grup kurulamadı: ' + (e.message || e));
+  }
+};
+
+async function markSeen(cid, other, me){
+  const qy = query(collection(db,'chats',cid,'messages'), where('from','==',other), where('seen','==',false));
+  const snap = await getDocs(qy);
+  if (snap.empty) return;
+  const batch = writeBatch(db);
+  snap.docs.forEach(d => batch.update(d.ref, { seen: true }));
+  await batch.commit().catch(()=>{});
+}
+
+$('backBtn').onclick = () => {
+  if (unsubMsgs) { unsubMsgs(); unsubMsgs = null; }
+  if (unsubPeer) { unsubPeer(); unsubPeer = null; }
+  currentOther = null; currentGroup = null;
+  closePickers();
+  show('home');
+};
+
+async function writeMessage(payload){
+  const me = auth.currentUser.uid;
+  const preview = payload.text ? payload.text : (payload.image ? '📷 Fotoğraf' : (payload.sticker ? payload.sticker + ' Çıkartma' : '...'));
+  const batch = writeBatch(db);
+  if (currentGroup) {
+    const myName = auth.currentUser.displayName || auth.currentUser.email || 'Biri';
+    batch.update(doc(db,'chats',currentGroup), { lastMessage: myName + ': ' + preview, lastSender: me, updatedAt: serverTimestamp() });
+    batch.set(doc(collection(db,'chats',currentGroup,'messages')), { from: me, fromName: myName, at: serverTimestamp(), seen: false, ...payload });
+  } else if (currentOther) {
+    const cid = chatId(me, currentOther);
+    batch.set(doc(db,'chats',cid), { members: [me, currentOther], lastMessage: preview, lastSender: me, updatedAt: serverTimestamp() }, { merge: true });
+    batch.set(doc(collection(db,'chats',cid,'messages')), { from: me, at: serverTimestamp(), seen: false, ...payload });
+  } else return;
+  await batch.commit();
+}
+
+async function sendMessage(){
+  const input = $('msgInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  await writeMessage({ text });
+}
+async function sendImage(url){
+  await writeMessage({ image: url, text: '' });
+}
+async function sendSticker(ch){
+  await writeMessage({ sticker: ch, text: '' });
+}
+
+$('sendBtn').onclick = sendMessage;
+$('msgInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendMessage(); });
+
+// =======================================================================
+// Sesli / görüntülü arama (WebRTC + Firestore sinyalleşme)
+// =======================================================================
+const ICE_SERVERS = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun.relay.metered.ca:80' },
+  { urls: 'turn:global.relay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+  { urls: 'turn:global.relay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+  { urls: 'turn:global.relay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' },
+];
+
+let pc = null;
+let localStream = null;
+let currentCallId = null;
+let callRole = null;
+let callType = null;
+let micOn = true, camOn = true;
+let callTimer = null, callSeconds = 0;
+let unsubCallDoc = null, unsubCallerCand = null, unsubCalleeCand = null, unsubIncomingDoc = null, unsubIncomingCalls = null;
+let ringTimeoutId = null, callAnswered = false;
+
+// ---------- Çalma sesi + titreşim ----------
+// Telefon zili gibi tekrar eden bir melodi. Tarayıcılar sesi ancak kullanıcı sayfaya en az bir kez
+// dokunduktan sonra çaldığı için ilk dokunuşta ses motoru "açılır" (unlockAudio).
+const RING_PATTERNS = {
+  incoming: {
+    period: 2400, vol: 0.4, type: 'triangle', vibrate: [600, 300, 600],
+    // [frekans Hz, başlangıç sn, süre sn]
+    notes: [[880,0,.12],[1175,.15,.12],[880,.30,.12],[1175,.45,.12],
+            [880,.90,.12],[1175,1.05,.12],[880,1.20,.12],[1175,1.35,.12]],
+  },
+  outgoing: { period: 4000, vol: 0.12, type: 'sine', vibrate: null, notes: [[425,0,1.0]] }, // arayanın duyduğu "tuuu"
+};
+let audioCtx = null, ringBus = null, ringTimer = null, vibrateTimer = null;
+
+function getAudioCtx(){
+  if (audioCtx) return audioCtx;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  try{
+    audioCtx = new AC();
+    audioCtx.onstatechange = updateRingHint;
+  }catch(e){ audioCtx = null; }
+  return audioCtx;
+}
+function unlockAudio(){
+  const ctx = getAudioCtx();
+  if (!ctx) return Promise.resolve();
+  try{ // iOS için sessiz bir tampon çal
+    const src = ctx.createBufferSource();
+    src.buffer = ctx.createBuffer(1, 1, 22050);
+    src.connect(ctx.destination);
+    src.start(0);
+  }catch(e){}
+  return ctx.state === 'running' ? Promise.resolve() : ctx.resume().catch(()=>{});
+}
+function updateRingHint(){
+  const need = !!auth.currentUser && (!audioCtx || audioCtx.state !== 'running');
+  $('ringHint').classList.toggle('hidden', !need);
+}
+function onUserGesture(){
+  if (!audioCtx || audioCtx.state !== 'running') unlockAudio().then(updateRingHint);
+  if (auth.currentUser) requestNotificationPermission();
+}
+['pointerup','touchend','click','keydown'].forEach(ev => document.addEventListener(ev, onUserGesture, { passive: true }));
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  updateNotifHint();
+  closeCallNotification();
+  if (audioCtx && audioCtx.state !== 'running') audioCtx.resume().catch(()=>{});
+});
+
+function tone(ctx, bus, freq, start, len, vol, type){
+  const t0 = ctx.currentTime + start;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
+  g.gain.setValueAtTime(vol, t0 + Math.max(0.03, len - 0.04));
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+  g.connect(bus);
+  const o = ctx.createOscillator();
+  o.type = type; o.frequency.value = freq;
+  o.connect(g);
+  o.start(t0); o.stop(t0 + len + 0.05);
+}
+function startRing(kind){
+  stopRing();
+  const p = RING_PATTERNS[kind];
+  const ctx = getAudioCtx();
+  if (ctx) {
+    ringBus = ctx.createGain();
+    ringBus.connect(ctx.destination);
+    const bus = ringBus;
+    const play = () => {
+      if (ctx.state === 'running') p.notes.forEach(([f, s, l]) => { try{ tone(ctx, bus, f, s, l, p.vol, p.type); }catch(e){} });
+      else ctx.resume().catch(()=>{});
+    };
+    play();
+    ringTimer = setInterval(play, p.period);
+  }
+  if (p.vibrate && navigator.vibrate) {
+    navigator.vibrate(p.vibrate);
+    vibrateTimer = setInterval(() => navigator.vibrate(p.vibrate), p.period);
+  }
+}
+function stopRing(){
+  if (ringTimer) { clearInterval(ringTimer); ringTimer = null; }
+  if (vibrateTimer) { clearInterval(vibrateTimer); vibrateTimer = null; }
+  if (ringBus) { try{ ringBus.disconnect(); }catch(e){} ringBus = null; }
+  if (navigator.vibrate) navigator.vibrate(0);
+}
+
+// ---------- Sekme başlığı + sistem bildirimi (uygulama arka plandayken) ----------
+const baseTitle = document.title;
+let titleTimer = null, callNotif = null;
+function flashTitle(text){
+  stopFlashTitle();
+  let on = false;
+  const tick = () => { on = !on; document.title = on ? text : baseTitle; };
+  tick();
+  titleTimer = setInterval(tick, 1000);
+}
+function stopFlashTitle(){
+  if (titleTimer) { clearInterval(titleTimer); titleTimer = null; }
+  document.title = baseTitle;
+}
+async function closeCallNotification(){
+  try{
+    if (callNotif) { callNotif.close(); callNotif = null; }
+    const reg = await getSwReg();
+    if (reg && reg.getNotifications) (await reg.getNotifications({ tag: 'gchat-call' })).forEach(n => n.close());
+  }catch(e){}
+}
+
+// ---------- Gelen arama ----------
+const RING_TIMEOUT_MS = 45000;  // arayan tarafta: bu süre cevap gelmezse "cevapsız"
+const MAX_RING_AGE_MS = 60000;  // arayan kapatmadan çıkmış eski "ringing" kayıtları çalmasın
+const seenCallIds = new Set();
+let incomingCallId = null;
+
+function isFreshCall(d){
+  const t = d.createdAt && d.createdAt.toMillis ? d.createdAt.toMillis() : null;
+  return t === null || (Date.now() - t) < MAX_RING_AGE_MS;
+}
+
+function startIncomingCallListener(me){
+  if (unsubIncomingCalls) unsubIncomingCalls();
+  const qy = query(collection(db,'calls'), where('calleeId','==', me), where('status','==','ringing'));
+  unsubIncomingCalls = onSnapshot(qy, (snap) => {
+    snap.docChanges().forEach(change => {
+      if (change.type === 'removed') return;
+      if (currentCallId || incomingCallId) return;
+      if (seenCallIds.has(change.doc.id)) return;
+      const d = change.doc.data();
+      if (d.status !== 'ringing' || !isFreshCall(d)) return;
+      seenCallIds.add(change.doc.id);
+      showIncomingCall(change.doc.id, d);
+    });
+  });
+}
+
+async function showIncomingCall(callId, data){
+  incomingCallId = callId;
+  let u = {};
+  try{ u = (await getDoc(doc(db,'users',data.callerId))).data() || {}; }catch(e){}
+  const name = u.name || 'Birisi';
+  const label = (data.groupName ? data.groupName + ' grubu · ' : '') + (data.type === 'video' ? 'Görüntülü arama…' : 'Sesli arama…');
+  $('incomingAvatar').innerHTML = avatarHtml(u.photo, u.name, false);
+  $('incomingName').textContent = name;
+  $('incomingTypeLabel').textContent = label;
+  $('incomingCallOverlay').classList.remove('hidden');
+  startRing('incoming');
+  flashTitle(`📞 ${name} arıyor…`);
+
+  if (document.visibilityState !== 'visible') {
+    showSystemNotification(`📞 ${name} seni arıyor`, {
+      body: label, tag: 'gchat-call', renotify: true, requireInteraction: true,
+      vibrate: [600, 300, 600, 300, 600],
+    }).then(n => { if (incomingCallId === callId) callNotif = n; else if (n) n.close(); });
+  }
+
+  if (unsubIncomingDoc) unsubIncomingDoc();
+  unsubIncomingDoc = onSnapshot(doc(db,'calls',callId), (s) => {
+    const d = s.data();
+    if (!d || d.status !== 'ringing') {
+      hideIncomingCall();
+      if (d && (d.status === 'missed' || d.status === 'ended')) toast('Cevapsız arama: ' + name);
+    }
+  });
+
+  $('acceptBtn').onclick = () => { hideIncomingCall(); answerCall(callId, data); };
+  $('declineBtn').onclick = async () => {
+    hideIncomingCall();
+    await updateDoc(doc(db,'calls',callId), { status: 'declined' }).catch(()=>{});
+  };
+}
+
+function hideIncomingCall(){
+  if (unsubIncomingDoc) { unsubIncomingDoc(); unsubIncomingDoc = null; }
+  incomingCallId = null;
+  $('incomingCallOverlay').classList.add('hidden');
+  stopRing();
+  stopFlashTitle();
+  closeCallNotification();
+}
+
+function setupRemoteHandlers(){
+  const remoteStream = new MediaStream();
+  pc.ontrack = (e) => { e.streams[0].getTracks().forEach(t => remoteStream.addTrack(t)); };
+  $('remoteVideo').srcObject = remoteStream;
+  $('localVideo').srcObject = localStream;
+}
+
+function showCallUI(state, type){
+  $('callOverlay').classList.remove('hidden');
+  const isVideo = type === 'video';
+  $('remoteVideo').classList.toggle('hidden', !(isVideo && state === 'active'));
+  $('localVideo').classList.toggle('hidden', !(isVideo && state === 'active'));
+  $('camBtn').classList.toggle('hidden', !isVideo);
+  $('muteBtn').textContent = '🎤';
+  $('camBtn').textContent = '📹';
+  micOn = true; camOn = true;
+
+  if (state === 'outgoing') {
+    $('callStatusLabel').textContent = 'Aranıyor…';
+    const u = currentPeerCache || {};
+    $('callAvatar').innerHTML = avatarHtml(u.photo, u.name, false);
+    $('callPeerName').textContent = u.name || '';
+  } else if (state === 'active') {
+    $('callStatusLabel').textContent = isVideo ? '' : 'Sesli arama';
+  }
+}
+
+function hideCallUI(){
+  $('callOverlay').classList.add('hidden');
+  $('remoteVideo').srcObject = null;
+  $('localVideo').srcObject = null;
+}
+
+function startCallTimer(){
+  callSeconds = 0;
+  updateCallTimerLabel();
+  callTimer = setInterval(() => { callSeconds++; updateCallTimerLabel(); }, 1000);
+}
+function stopCallTimer(){ if (callTimer) clearInterval(callTimer); callTimer = null; }
+function updateCallTimerLabel(){
+  const m = Math.floor(callSeconds/60).toString().padStart(2,'0');
+  const s = (callSeconds%60).toString().padStart(2,'0');
+  if (callType === 'audio') $('callStatusLabel').textContent = `${m}:${s}`;
+}
+
+let currentPeerCache = null;
+
+async function startCall(type){
+  if (currentGroup) return startGroupCall(type);
+  if (!currentOther) return;
+  if (currentCallId) { toast('Zaten bir aramadasın.'); return; }
+
+  try{
+    localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: type === 'video' });
+  }catch(e){
+    toast('Mikrofon' + (type === 'video' ? '/kamera' : '') + ' izni gerekiyor.');
+    return;
+  }
+
+  const peerSnap = await getDoc(doc(db,'users',currentOther));
+  currentPeerCache = peerSnap.data() || {};
+
+  callType = type; callRole = 'caller';
+  pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+  localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+  setupRemoteHandlers();
+
+  const me = auth.currentUser.uid;
+  const callRef = doc(collection(db,'calls'));
+  currentCallId = callRef.id;
+
+  pc.onicecandidate = (e) => {
+    if (e.candidate) addDoc(collection(db,'calls',currentCallId,'callerCandidates'), e.candidate.toJSON()).catch(()=>{});
+  };
+
+  showCallUI('outgoing', type);
+
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  await setDoc(callRef, {
+    callerId: me, calleeId: currentOther, type,
+    offer: { type: offer.type, sdp: offer.sdp },
+    status: 'ringing', createdAt: serverTimestamp(),
+  });
+
+  // Karşı taraf çalarken arayan "tuuu" sesini duyar; 45 sn cevap yoksa arama cevapsız sayılır
+  callAnswered = false;
+  startRing('outgoing');
+  const ringingCallId = currentCallId;
+  ringTimeoutId = setTimeout(async () => {
+    if (callAnswered || currentCallId !== ringingCallId) return;
+    toast('Cevap vermedi.');
+    await updateDoc(doc(db,'calls',ringingCallId), { status: 'missed' }).catch(()=>{});
+    endCall(false);
+  }, RING_TIMEOUT_MS);
+
+  unsubCallDoc = onSnapshot(callRef, async (snap) => {
+    const d = snap.data();
+    if (!d) return;
+    if (d.answer && pc && !pc.currentRemoteDescription) {
+      callAnswered = true; clearTimeout(ringTimeoutId); ringTimeoutId = null; stopRing();
+      await pc.setRemoteDescription(new RTCSessionDescription(d.answer));
+      showCallUI('active', type);
+      startCallTimer();
+    }
+    if (d.status === 'declined') { toast('Arama kabul edilmedi.'); endCall(false); }
+    if (d.status === 'ended') { endCall(false); }
+  });
+  unsubCalleeCand = onSnapshot(collection(db,'calls',currentCallId,'calleeCandidates'), (snap) => {
+    snap.docChanges().forEach(c => { if (c.type === 'added' && pc) pc.addIceCandidate(new RTCIceCandidate(c.doc.data())).catch(()=>{}); });
+  });
+}
+
+async function answerCall(callId, data){
+  if (data.groupCallId) return acceptGroupRing(callId, data);
+  if (currentCallId) return;
+  try{
+    localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: data.type === 'video' });
+  }catch(e){
+    toast('Mikrofon' + (data.type === 'video' ? '/kamera' : '') + ' izni gerekiyor.');
+    await updateDoc(doc(db,'calls',callId), { status: 'declined' }).catch(()=>{});
+    return;
+  }
+
+  const peerSnap = await getDoc(doc(db,'users',data.callerId));
+  currentPeerCache = peerSnap.data() || {};
+
+  currentCallId = callId; callRole = 'callee'; callType = data.type;
+  pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+  localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+  setupRemoteHandlers();
+
+  pc.onicecandidate = (e) => {
+    if (e.candidate) addDoc(collection(db,'calls',callId,'calleeCandidates'), e.candidate.toJSON()).catch(()=>{});
+  };
+
+  await pc.setRemoteDescription(new RTCSessionDescription(data.offer));
+  const answer = await pc.createAnswer();
+  await pc.setLocalDescription(answer);
+  await updateDoc(doc(db,'calls',callId), { answer: { type: answer.type, sdp: answer.sdp }, status: 'accepted' });
+
+  showCallUI('active', data.type);
+  startCallTimer();
+
+  unsubCallDoc = onSnapshot(doc(db,'calls',callId), (snap) => {
+    const d = snap.data();
+    if (!d) return;
+    if (d.status === 'ended') endCall(false);
+  });
+  unsubCallerCand = onSnapshot(collection(db,'calls',callId,'callerCandidates'), (snap) => {
+    snap.docChanges().forEach(c => { if (c.type === 'added' && pc) pc.addIceCandidate(new RTCIceCandidate(c.doc.data())).catch(()=>{}); });
+  });
+}
+
+async function endCall(notifyOther = true){
+  if (notifyOther && currentCallId) {
+    updateDoc(doc(db,'calls',currentCallId), { status: 'ended' }).catch(()=>{});
+  }
+  if (unsubCallDoc) { unsubCallDoc(); unsubCallDoc = null; }
+  if (unsubCallerCand) { unsubCallerCand(); unsubCallerCand = null; }
+  if (unsubCalleeCand) { unsubCalleeCand(); unsubCalleeCand = null; }
+  if (pc) { pc.close(); pc = null; }
+  if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+  stopCallTimer();
+  stopRing();
+  if (ringTimeoutId) { clearTimeout(ringTimeoutId); ringTimeoutId = null; }
+  callAnswered = false;
+  currentCallId = null; callRole = null; callType = null;
+  hideCallUI();
+}
+
+// =======================================================================
+// Grup araması: her katılımcı diğerleriyle ayrı bir WebRTC bağlantısı kurar (mesh).
+// Zil: her üyeye bir "calls" kaydı (groupCallId ile). Sinyalleşme: groupCalls/{id}/...
+// İki kişi arasında teklifi uid'si büyük olan yapar (çakışma olmaz).
+// =======================================================================
+let groupCall = null;
+const MAX_GROUP_AUDIO = 6, MAX_GROUP_VIDEO = 4;
+
+async function closeRings(refs, status){
+  await Promise.all(refs.map(async r => {
+    try{ const sn = await getDoc(r); if (sn.exists() && sn.data().status === 'ringing') await updateDoc(r, { status }); }catch(e){}
+  }));
+}
+
+async function startGroupCall(type){
+  if (currentCallId) { toast('Zaten bir aramadasın.'); return; }
+  const gid = currentGroup;
+  const me = auth.currentUser.uid;
+  let g;
+  try{ g = (await getDoc(doc(db,'chats',gid))).data(); }catch(e){ toast('Grup bilgisi alınamadı.'); return; }
+  if (!g) return;
+  const others = (g.members || []).filter(m => m !== me);
+  const maxP = type === 'video' ? MAX_GROUP_VIDEO : MAX_GROUP_AUDIO;
+  if (others.length + 1 > maxP) { toast(`Grup araması en fazla ${maxP} kişilik (görüntülü ${MAX_GROUP_VIDEO}, sesli ${MAX_GROUP_AUDIO}).`); return; }
+  if (!others.length) return;
+
+  try{
+    localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: type === 'video' });
+  }catch(e){
+    toast('Mikrofon' + (type === 'video' ? '/kamera' : '') + ' izni gerekiyor.');
+    return;
+  }
+  currentCallId = 'group:pending';
+  try{
+    const gcRef = doc(collection(db,'groupCalls'));
+    await setDoc(gcRef, { groupId: gid, groupName: g.name || 'Grup', type, startedBy: me, members: g.members, createdAt: serverTimestamp() });
+    const ringRefs = others.map(() => doc(collection(db,'calls')));
+    await Promise.all(others.map((uid, i) => setDoc(ringRefs[i], {
+      callerId: me, calleeId: uid, type, status: 'ringing', groupCallId: gcRef.id,
+      groupName: g.name || 'Grup', createdAt: serverTimestamp(),
+    })));
+    await enterGroupCall(gcRef.id, type, g.name || 'Grup');
+    groupCall.ringRefs = ringRefs;
+    startRing('outgoing');
+    ringTimeoutId = setTimeout(async () => {
+      ringTimeoutId = null;
+      await closeRings(ringRefs, 'missed');
+      if (groupCall && groupCall.id === gcRef.id && !Object.keys(groupCall.peers).length) { toast('Kimse katılmadı.'); leaveGroupCall(); }
+    }, RING_TIMEOUT_MS);
+  }catch(e){
+    toast('Grup araması başlatılamadı: ' + (e.message || e));
+    await leaveGroupCall(true);
+  }
+}
+
+async function acceptGroupRing(ringId, data){
+  if (currentCallId) return;
+  try{
+    localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: data.type === 'video' });
+  }catch(e){
+    toast('Mikrofon' + (data.type === 'video' ? '/kamera' : '') + ' izni gerekiyor.');
+    await updateDoc(doc(db,'calls',ringId), { status: 'declined' }).catch(()=>{});
+    return;
+  }
+  currentCallId = 'group:pending';
+  await updateDoc(doc(db,'calls',ringId), { status: 'accepted' }).catch(()=>{});
+  try{
+    await enterGroupCall(data.groupCallId, data.type, data.groupName || 'Grup');
+  }catch(e){
+    toast('Aramaya katılınamadı: ' + (e.message || e));
+    await leaveGroupCall(true);
+  }
+}
+
+async function enterGroupCall(gcid, type, name){
+  const me = auth.currentUser.uid;
+  currentCallId = 'group:' + gcid; callType = type; callRole = 'group';
+  groupCall = { id: gcid, type, me, peers: {}, gone: new Set(), unsubs: [], ringRefs: null, timer: null, start: Date.now(), hadPeers: false };
+
+  $('callOverlay').classList.remove('hidden');
+  $('callOverlay').classList.add('group-mode');
+  $('groupTiles').innerHTML = '';
+  $('remoteVideo').classList.add('hidden');
+  const isVideo = type === 'video';
+  $('localVideo').srcObject = localStream;
+  $('localVideo').classList.toggle('hidden', !isVideo);
+  $('camBtn').classList.toggle('hidden', !isVideo);
+  $('muteBtn').textContent = '🎤'; $('camBtn').textContent = '📹';
+  micOn = true; camOn = true;
+  $('groupBarName').textContent = name;
+  updateGroupBar();
+  groupCall.timer = setInterval(updateGroupBar, 1000);
+
+  groupCall.unsubs.push(onSnapshot(query(collection(db,'groupCalls',gcid,'signals'), where('to','==', me)), (snap) => {
+    snap.docChanges().forEach(ch => { if (ch.type === 'added') handleGroupSignal(ch.doc.data()); });
+  }));
+  groupCall.unsubs.push(onSnapshot(collection(db,'groupCalls',gcid,'participants'), (snap) => {
+    snap.docChanges().forEach(ch => {
+      if (ch.doc.id === me) return;
+      if (ch.type === 'added') onGroupJoined(ch.doc.id, ch.doc.data());
+      if (ch.type === 'removed') removeGroupPeer(ch.doc.id);
+    });
+  }));
+  await setDoc(doc(db,'groupCalls',gcid,'participants',me), { name: auth.currentUser.displayName || auth.currentUser.email, joinedAt: serverTimestamp() });
+}
+
+function updateGroupBar(){
+  const gc = groupCall; if (!gc) return;
+  const n = Object.keys(gc.peers).length;
+  if (!n && gc.ringRefs) { $('groupBarInfo').textContent = 'Aranıyor…'; return; }
+  const sec = Math.floor((Date.now() - gc.start) / 1000);
+  $('groupBarInfo').textContent = `${String(Math.floor(sec/60)).padStart(2,'0')}:${String(sec%60).padStart(2,'0')} · ${n + 1} kişi`;
+}
+
+function getGroupPeer(uid){
+  const gc = groupCall;
+  if (gc.peers[uid]) return gc.peers[uid];
+  const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+  localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+
+  const el = document.createElement('div'); el.className = 'gtile';
+  const av = document.createElement('div'); av.className = 'avatar'; av.textContent = '?';
+  const media = document.createElement(gc.type === 'video' ? 'video' : 'audio');
+  media.autoplay = true; media.setAttribute('playsinline', '');
+  const label = document.createElement('div'); label.className = 'gname'; label.textContent = 'Katılımcı';
+  el.append(av, media, label);
+  $('groupTiles').appendChild(el);
+
+  const peer = { pc, pending: [], el, av, label, media };
+  pc.ontrack = (e) => { media.srcObject = e.streams[0]; media.play().catch(()=>{}); };
+  pc.onicecandidate = (e) => { if (e.candidate) sendGroupSignal(uid, 'candidate', e.candidate.toJSON()); };
+  pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') removeGroupPeer(uid); };
+  gc.peers[uid] = peer;
+  return peer;
+}
+
+function sendGroupSignal(to, kind, data){
+  const gc = groupCall; if (!gc) return;
+  addDoc(collection(db,'groupCalls',gc.id,'signals'), { from: gc.me, to, kind, data: JSON.parse(JSON.stringify(data)), at: serverTimestamp() }).catch(()=>{});
+}
+
+function onGroupJoined(uid, data){
+  const gc = groupCall; if (!gc) return;
+  gc.gone.delete(uid);
+  const peer = getGroupPeer(uid);
+  const name = data.name || 'Katılımcı';
+  peer.label.textContent = name; peer.av.textContent = initials(name);
+  gc.hadPeers = true;
+  stopRing();
+  updateGroupBar();
+  if (gc.me > uid) makeGroupOffer(uid);
+}
+
+async function makeGroupOffer(uid){
+  try{
+    const peer = getGroupPeer(uid);
+    const offer = await peer.pc.createOffer();
+    await peer.pc.setLocalDescription(offer);
+    sendGroupSignal(uid, 'offer', { type: offer.type, sdp: offer.sdp });
+  }catch(e){}
+}
+
+async function flushGroupCandidates(peer){
+  const list = peer.pending.splice(0);
+  for (const c of list) await peer.pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{});
+}
+
+async function handleGroupSignal(sig){
+  const gc = groupCall;
+  if (!gc || gc.gone.has(sig.from)) return;
+  const peer = getGroupPeer(sig.from);
+  const pc = peer.pc;
+  try{
+    if (sig.kind === 'offer') {
+      await pc.setRemoteDescription(new RTCSessionDescription(sig.data));
+      await flushGroupCandidates(peer);
+      const ans = await pc.createAnswer();
+      await pc.setLocalDescription(ans);
+      sendGroupSignal(sig.from, 'answer', { type: ans.type, sdp: ans.sdp });
+    } else if (sig.kind === 'answer') {
+      if (!pc.currentRemoteDescription) { await pc.setRemoteDescription(new RTCSessionDescription(sig.data)); await flushGroupCandidates(peer); }
+    } else if (sig.kind === 'candidate') {
+      if (pc.remoteDescription) await pc.addIceCandidate(new RTCIceCandidate(sig.data)).catch(()=>{});
+      else peer.pending.push(sig.data);
+    }
+  }catch(e){ /* tek bir bağlantı hatası aramayı bozmasın */ }
+}
+
+function removeGroupPeer(uid){
+  const gc = groupCall; if (!gc) return;
+  gc.gone.add(uid);
+  const peer = gc.peers[uid];
+  if (peer) { try{ peer.pc.close(); }catch(e){} peer.el.remove(); delete gc.peers[uid]; }
+  updateGroupBar();
+  if (gc.hadPeers && !Object.keys(gc.peers).length) { toast('Herkes aramadan ayrıldı.'); leaveGroupCall(); }
+}
+
+async function leaveGroupCall(){
+  const gc = groupCall;
+  groupCall = null;
+  if (ringTimeoutId) { clearTimeout(ringTimeoutId); ringTimeoutId = null; }
+  stopRing();
+  if (gc) {
+    gc.unsubs.forEach(u => u());
+    if (gc.timer) clearInterval(gc.timer);
+    Object.values(gc.peers).forEach(p => { try{ p.pc.close(); }catch(e){} });
+    if (gc.ringRefs) closeRings(gc.ringRefs, 'ended');
+    deleteDoc(doc(db,'groupCalls',gc.id,'participants',gc.me)).catch(()=>{});
+  }
+  if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+  currentCallId = null; callRole = null; callType = null;
+  $('callOverlay').classList.remove('group-mode');
+  $('groupTiles').innerHTML = '';
+  hideCallUI();
+}
+window.addEventListener('beforeunload', () => {
+  if (groupCall) deleteDoc(doc(db,'groupCalls',groupCall.id,'participants',groupCall.me)).catch(()=>{});
+});
+
+$('audioCallBtn').onclick = () => startCall('audio');
+$('videoCallBtn').onclick = () => startCall('video');
+$('hangupBtn').onclick = () => groupCall ? leaveGroupCall() : endCall(true);
+$('muteBtn').onclick = () => {
+  micOn = !micOn;
+  if (localStream) localStream.getAudioTracks().forEach(t => t.enabled = micOn);
+  $('muteBtn').textContent = micOn ? '🎤' : '🔇';
+};
+$('camBtn').onclick = () => {
+  camOn = !camOn;
+  if (localStream) localStream.getVideoTracks().forEach(t => t.enabled = camOn);
+  $('camBtn').textContent = camOn ? '📹' : '🚫';
+};
+</script>
+</body>
+</html>
